@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tonight's sky planetarium</title>
+<meta name="claude:search" content="An interactive planetarium that shows the real night sky for a chosen city and date, with a guided tour of what is up tonight. Drag to look around, zoom in on planets and nebulas, scrub through the night, search for stars and constellations, or let the narrated tour fly you between sights. A full-screen dark star map with a hillside horizon, like a stargazing app or Stellarium.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Spectral:ital,wght@0,500;1,400;1,500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07151c;--panel:#0d2029f8;--line:#2b4650;--ink:#eaf2f0;--dim:#a9bfc1;--rose:#ffb09c;--field:#143039}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#over{touch-action:none;cursor:grab}#over:active{cursor:grabbing}
+#over:focus-visible{outline:2px solid var(--rose);outline-offset:-4px}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--field);cursor:pointer;white-space:nowrap}
+button:hover{background:#1d404b}
+button[aria-pressed=true]{background:#d6e6e3;color:#0b1c23}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+button.go{background:var(--rose);color:#2a0f0a;font-weight:600}button.go:hover{background:#ffc5b6}
+header{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:flex-start;padding:16px 20px;pointer-events:none}
+header>*{pointer-events:auto}
+header>div:first-child{margin-right:auto;pointer-events:none;text-shadow:0 1px 10px #04101a}
+h1{font-size:clamp(23px,3vw,34px)}
+#when{color:#d3e0de;font-variant-numeric:tabular-nums}
+#tools{display:flex;gap:8px}
+#tools button{background:var(--panel)}#tools button:hover{background:#1d404b}
+.pop{position:fixed;top:70px;right:20px;width:min(330px,calc(100vw - 24px));max-height:calc(100% - 190px);overflow:auto;background:var(--panel);border-radius:12px;padding:16px;display:grid;gap:12px;z-index:3}
+[hidden]{display:none!important}
+.pop label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+.pop input,.pop select{width:100%;min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:0 10px;color:var(--ink);font-size:16px}
+.pop label.chk{display:flex;align-items:center;gap:10px;min-height:36px;font-size:16px;color:var(--ink)}
+.pop .chk input{width:20px;min-height:20px;height:20px;accent-color:var(--rose)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#hits{display:grid;gap:4px}
+#hits button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:none}#hits button:hover{background:var(--field)}
+#hits span{color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis}
+#card{position:fixed;left:20px;bottom:128px;width:370px;max-height:calc(100% - 225px);background:var(--panel);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;z-index:2}
+#card h2{font-size:29px}
+#where{color:var(--rose);font-weight:500}
+#body{overflow:auto;display:grid;gap:10px;align-content:start}
+#body p{max-width:60ch}
+#body dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:0}
+#body dt{color:var(--dim)}#body dd{margin:0;font-variant-numeric:tabular-nums}
+#acts{display:flex;gap:8px;flex-wrap:wrap}#acts .go{flex:1}
+#prog{display:flex;gap:4px}
+#prog button{flex:1;min-height:24px;padding:10px 0;background:none;border-radius:4px}
+#prog i{display:block;height:4px;border-radius:2px;background:#35545f;overflow:hidden}
+#prog b{display:block;height:100%;width:0;background:var(--rose)}
+footer{position:fixed;left:0;right:0;bottom:0;padding:12px 20px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel)}
+footer>div{display:flex;gap:8px}
+#track{display:block;position:relative;padding-bottom:21px}
+#time{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+#time::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:var(--night)}
+#time::-moz-range-track{height:16px;border-radius:8px;background:var(--night)}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:32px;margin-top:-8px;border-radius:6px;background:var(--rose);border:0;box-shadow:0 0 0 3px #0d2029}
+#time::-moz-range-thumb{width:12px;height:32px;border-radius:6px;background:var(--rose);border:0;box-shadow:0 0 0 3px #0d2029}
+#hours span{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:var(--bg);z-index:5}
+@media(max-width:760px){
+header{padding:10px 12px}#when{font-size:14px}#tools{gap:6px}#tools button{padding:0 10px;font-size:14px}
+.pop{right:12px;top:62px}
+#card{left:10px;right:10px;width:auto;bottom:140px;max-height:41%;padding:14px;gap:8px}
+#card h2{font-size:23px}#card{font-size:15px}
+#acts button{padding:0 11px}
+#bplace span{display:none}h1{font-size:21px}
+footer{padding:2px 12px 8px;grid-template-columns:auto auto;justify-content:space-between;gap:4px}#track{grid-column:1/-1;order:-1}
+footer button{padding:0 10px;font-size:14px}}
+@media(max-height:560px){#card{bottom:104px;max-height:calc(100% - 165px)}#card h2{font-size:22px}}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="over" tabindex="0" role="application" aria-label="Sky view. Drag or use arrow keys to look around, plus and minus to zoom."></canvas>
+<header><div><h1 id="title">Tonight's sky</h1><p id="when"></p></div>
+<div id="tools"><button id="bfind" aria-expanded="false">Find</button><button id="bplace" aria-expanded="false">Place<span> and date</span></button><button id="bshow" aria-expanded="false">Show</button></div></header>
+
+<section class="pop" id="pfind" hidden><label>Star, planet, constellation or Messier number<input id="q" type="search" autocomplete="off" placeholder="Try Orion, Saturn or M31"></label><div id="hits"></div></section>
+<section class="pop" id="pplace" hidden>
+<label>City<select id="city"></select></label>
+<div class="two"><label>Latitude<input id="lat" type="number" min="-89" max="89" step="0.01"></label><label>Longitude<input id="lon" type="number" min="-180" max="180" step="0.01"></label></div>
+<label>Night of<input id="date" type="date"></label>
+<button id="today">Back to tonight</button></section>
+<section class="pop" id="pshow" hidden>
+<label>How dark is your sky?<select id="dark"><option value="6.6">Dark countryside</option><option value="5">Suburbs</option><option value="3.6">City centre</option></select></label>
+<div id="layers"></div>
+<p style="font-size:13px;color:var(--dim)">The Moon and planets are drawn larger than life until you zoom in. The horizon is an imagined hillside.</p></section>
+
+<section id="card"><div id="prog" hidden></div><h2 id="ct"></h2><p id="where"></p><div id="body" tabindex="-1"></div><div id="acts"></div></section>
+<p id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+
+<footer><div><button id="play" aria-pressed="false">Play the night</button><button id="now">Now</button></div>
+<div id="track"><input id="time" type="range" step="any" aria-label="Time of night"><div id="hours"></div></div>
+<div id="view"><button id="dome" aria-pressed="false">Whole sky</button></div></footer>
+<div id="msg">Gathering 5,000 stars…</div>
+<script src="astronomy.browser.min.js"></script>
+<script src="tour.js"></script>
+<script src="app.js"></script>
+</body></html>
